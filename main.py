@@ -345,6 +345,7 @@ def train_and_evaluate_models(df_clean: pd.DataFrame):
         "comp_df": pd.DataFrame(comp_rows),
         "fitted_basic": fitted_basic,
         "final_model": final_model,
+        "smearing": smearing_final,
         "feature_cols": list(X_tr_final.columns),
         "coef_df": coef_df,
         "eval_summary_df": eval_summary_df,
@@ -656,7 +657,7 @@ with tab6:
     input_X = build_4c_features(input_df, include_interactions=True)[model_bundle["feature_cols"]]
 
     final_m = model_bundle["final_model"]
-    smear_val = model_bundle["smearing"]
+    smear_val = model_bundle["metrics"]["smearing"]
     pred_log_val = float(final_m.predict(input_X)[0])
     pred_usd = float(np.exp(pred_log_val) * smear_val)
 
