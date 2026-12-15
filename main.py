@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -34,12 +35,33 @@ CLARITY_MAP = {k: i + 1 for i, k in enumerate(CLARITY_ORDER)}
 # -----------------------------------------------------------------------------
 # Data Loading & Preprocessing
 # -----------------------------------------------------------------------------
+def find_diamonds_csv() -> str | None:
+    search_roots = [Path(__file__).resolve().parent, Path.cwd()]
+    seen = set()
+    for root in search_roots:
+        if not root.exists():
+            continue
+        for p in root.rglob("*.csv"):
+            resolved = str(p.resolve())
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            if p.name.lower() == "diamonds.csv":
+                return resolved
+    return None
+
+
 @st.cache_data
+def read_csv_cached(file_path: str, mtime: float) -> pd.DataFrame:
+    return pd.read_csv(file_path)
+
+
 def load_raw_data(file_buffer=None) -> pd.DataFrame:
     if file_buffer is not None:
         return pd.read_csv(file_buffer)
-    if os.path.exists("diamonds.csv"):
-        return pd.read_csv("diamonds.csv")
+    csv_path = find_diamonds_csv()
+    if csv_path is not None:
+        return read_csv_cached(csv_path, os.path.getmtime(csv_path))
     return pd.DataFrame()
 
 
@@ -200,7 +222,6 @@ def train_and_evaluate_models(df_clean: pd.DataFrame):
     te_log_pred = final_model.predict(X_te_final)
     te_dollar_pred = np.exp(te_log_pred) * smearing_final
 
-    # Coefficient table
     coef_rows = []
     for col, val in zip(X_tr_final.columns, final_model.coef_):
         coef_rows.append(
@@ -560,7 +581,6 @@ with tab5:
     st.markdown("#### ③ 테스트 세트 예측 적합도 및 잔차 분포 진단")
     fig4, axes4 = plt.subplots(1, 3, figsize=(15, 4.3), dpi=120)
 
-    # Panel 1: Actual vs Predicted
     axes4[0].scatter(
         model_bundle["y_test"],
         model_bundle["te_dollar_pred"],
@@ -578,7 +598,6 @@ with tab5:
     axes4[0].legend(loc="upper left", fontsize=8.5)
     axes4[0].grid(True, linestyle=":", alpha=0.5)
 
-    # Panel 2: Log Residual Homoscedasticity
     res_std = float(np.std(model_bundle["te_log_res"]))
     axes4[1].scatter(
         model_bundle["te_log_pred"],
@@ -597,7 +616,6 @@ with tab5:
     axes4[1].legend(loc="upper right", fontsize=8.5)
     axes4[1].grid(True, linestyle=":", alpha=0.5)
 
-    # Panel 3: Percentage Error Distribution
     pct_err_clipped = np.clip(model_bundle["te_pct_error"], 0, 50)
     axes4[2].hist(pct_err_clipped, bins=40, color="#6a5acd", edgecolor="white")
     axes4[2].axvline(m_info["test_mape"], color="r", linestyle="--", lw=1.4, label=f"MAPE: {m_info['test_mape']:.2f}%")
